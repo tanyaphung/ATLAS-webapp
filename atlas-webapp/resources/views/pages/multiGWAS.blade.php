@@ -46,19 +46,19 @@
 				<div class="row">
 					<div class="col-md-4 col-sm-4 col-xs-4">
 						Domain:<br/>
-						<select class="selectpicker" name="Domain" id="Domain" onchange='Selection("Domain");'>
+						<select class="selectpicker" name="Domain" id="Domain" onchange='window.handleMultiGWASSelection("Domain");'>
 							<option value=null>-- Please select Domain of interest --</option>
 						</select>
 					</div>
 					<div class="col-md-4 col-sm-4 col-xs-4">
 						Chapter level:<br/>
-						<select class="selectpicker" name="Chapter" id="Chapter" onchange='Selection("Chapter");'>
+						<select class="selectpicker" name="Chapter" id="Chapter" onchange='window.handleMultiGWASSelection("Chapter");'>
 							<option value=null>-- Please select Chapter of interest --</option>
 						</select>
 					</div>
 					<div class="col-md-4 col-sm-4 col-xs-4">
 						Subchapter level:<br/>
-						<select class="selectpicker" name="Subchapter" id="Subchapter" onchange='Selection("Subchapter");'>
+						<select class="selectpicker" name="Subchapter" id="Subchapter" onchange='window.handleMultiGWASSelection("Subchapter");'>
 							<option value=null>-- Please select Subchapter of interest --</option>
 						</select>
 					</div>
@@ -66,7 +66,7 @@
 				<br/>
 				<span class="form-inline">
 					<strong>By trait</strong><br/>
-					<select class="selectpicker" data-width="75%" name="Trait" id="Trait" onchange='Selection("Trait");'>
+					<select class="selectpicker" data-width="75%" name="Trait" id="Trait" onchange='window.handleMultiGWASSelection("Trait");'>
 						<option value=null>-- Please select Domain of interest --</option>
 					</select><br/>
 				</span>
