@@ -652,3 +652,8 @@ function ImgDown2(name, type){
 function CSVdown(name){
 	$('#'+name).tableToCSV("atlasID_"+id);
 }
+
+window.ImgDown = ImgDown;
+window.ImgDown2 = ImgDown2;
+window.CSVdown = CSVdown;
+window.GCManualSelectCheck = GCManualSelectCheck;

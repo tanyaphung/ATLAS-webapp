@@ -1764,3 +1764,7 @@ function ImgDown(name, type){
 	$('#traitFileName').val(name);
 	$('#imgdownSubmit').trigger('click');
 }
+
+window.handleMultiGWASSelection = Selection;
+window.SelectEnter = SelectEnter;
+window.ImgDown = ImgDown;
