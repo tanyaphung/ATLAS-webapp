@@ -9,12 +9,12 @@ import sys
 import os
 import configparser
 import MySQLdb
+import atlas_db
 import numpy as np
 import pandas as pd
 import json
 import re
 import tabix
-import subprocess
 
 ##### check integer #####
 def is_int(s):
@@ -38,9 +38,9 @@ def CheckInputType(text):
         return "Gene"
 
 ##### get SNP data #####
-def getSNP(text, ids, host, user, passwd, db, datadir, maxP):
+def getSNP(text, ids, datadir, maxP):
     ## connect mysql
-    conn = MySQLdb.connect(host=host, user=user, passwd=passwd, db=db)
+    conn = atlas_db.connect()
     c = conn.cursor()
 
     chrom = 0;
@@ -48,7 +48,7 @@ def getSNP(text, ids, host, user, passwd, db, datadir, maxP):
     if re.match(r'^rs', text, re.IGNORECASE):
         ucsc = MySQLdb.connect(host="genome-mysql.soe.ucsc.edu", user="genome", db="hg19")
         dbSNP = ucsc.cursor()
-        dbSNP.execute('SELECT chrom, chromEnd FROM snp146 WHERE name='+'"'+text+'"')
+        dbSNP.execute('SELECT chrom, chromEnd FROM snp146 WHERE name=%s', (text,))
         rows = dbSNP.fetchall()
         chrom, pos = rows[0]
         chrom = int(chrom.replace('chr', ''))
@@ -82,25 +82,32 @@ def getSNP(text, ids, host, user, passwd, db, datadir, maxP):
     return out
 
 ##### get Gene data #####
-def getGene(text, ids, host, user, passwd, db, datadir, genesdir, maxP):
+def getGene(text, ids, datadir, genesdir, maxP):
     text = text.upper()
     if not re.match(r'^ENSG', text):
-        stdo = subprocess.Popen("grep "+text+" "+genesdir, stdout=subprocess.PIPE, shell=True)
-        stdo = stdo.communicate()[0]
-        stdo = stdo.strip().split("\n")
-        if len(stdo)>0:
+        # Look the symbol / Entrez ID / alias up in the gene table in Python
+        # (this used to shell out to grep with the user's text)
+        if os.path.isfile(genesdir):
             with open(genesdir, 'r') as ensg:
-                header = ensg.readline().strip().split()
-            for l in stdo:
-                l = l.split()
-                if l[header.index("external_gene_name")]==text or l[header.index("hgnc_symbol")]==text or l[header.index("entrezID")]==text or '|'+text+'|' in l[header.index("alias")]:
-                    text = l[0]
-                    break;
+                header = ensg.readline().rstrip("\n").split("\t")
+                iName = header.index("external_gene_name")
+                iHgnc = header.index("hgnc_symbol")
+                iEntrez = header.index("entrezID")
+                iAlias = header.index("alias")
+                for line in ensg:
+                    if text not in line.upper():
+                        continue
+                    l = line.rstrip("\n").split("\t")
+                    if len(l) <= iAlias:
+                        continue
+                    if l[iName].upper()==text or l[iHgnc].upper()==text or l[iEntrez]==text or '|'+text+'|' in l[iAlias].upper():
+                        text = l[0]
+                        break
         if not re.match(r'^ENSG', text):
             return "Gene_id_not_match"
 
     ## connect mysql
-    conn = MySQLdb.connect(host=host, user=user, passwd=passwd, db=db)
+    conn = atlas_db.connect()
     c = conn.cursor()
 
     if len(ids)==0:
@@ -111,11 +118,11 @@ def getGene(text, ids, host, user, passwd, db, datadir, genesdir, maxP):
 
     out = []
     p = {}
-    genes = pd.read_csv(datadir+"/magma.P.txt", delim_whitespace=True, header=0, dtype=str, usecols=["GENE"])
+    genes = pd.read_csv(datadir+"/magma.P.txt", sep=r"\s+", header=0, dtype=str, usecols=["GENE"])
     genes = np.array(genes)[:,0]
     if text in genes:
         idx = list(genes).index(text)
-        tmp = pd.read_csv(datadir+"/magma.P.txt", delim_whitespace=True, header=None, dtype=str, skiprows=idx+1, nrows=1)
+        tmp = pd.read_csv(datadir+"/magma.P.txt", sep=r"\s+", header=None, dtype=str, skiprows=idx+1, nrows=1)
         tmp = np.array(tmp)[0,:]
         for i in range(1, len(tmp)):
             if i in ids and tmp[i]!="NA" and float(tmp[i])<maxP:
@@ -126,30 +133,26 @@ def getGene(text, ids, host, user, passwd, db, datadir, genesdir, maxP):
     for r in rows:
         if r[0] in p:
             g = [r[0], float(p[r[0]])]
-            c.execute("SELECT PMID,Year,Domain,Trait,N FROM gwasDB WHERE id="+str(r[0]))
+            c.execute("SELECT PMID,Year,Domain,Trait,N FROM gwasDB WHERE id=%s", (r[0],))
             rows = c.fetchall()
             out.append(g+list(r)[1:])
 
     return out
 
 def main():
-    if len(sys.argv)<8:
-        sys.exit("ERROR: Not enought argument.\nUSAGE: ./getPheWASdata.py <host> <user> <passwd> <database> <text> <ids> <maxP> <datadir>")
+    if len(sys.argv)<5:
+        sys.exit("ERROR: Not enought argument.\nUSAGE: ./getPheWASdata.py <text> <ids> <maxP> <datadir>")
 
     ## Get arguments
-    host = sys.argv[1]
-    user = sys.argv[2]
-    passwd = sys.argv[3]
-    db = sys.argv[4]
-    text = sys.argv[5]
-    ids = sys.argv[6]
+    text = sys.argv[1]
+    ids = sys.argv[2]
     if ids=="NA":
         ids = []
     else:
         ids = [int(s) for s in ids.split(":")]
         ids.sort()
-    maxP = float(sys.argv[7])
-    datadir = sys.argv[8]
+    maxP = float(sys.argv[3])
+    datadir = sys.argv[4]
 
     ## config
     cfg = configparser.ConfigParser()
@@ -166,11 +169,11 @@ def main():
     if input_type=="SNP_error":
         error = "SNP_input_error"
     elif input_type=="SNP":
-        out = getSNP(text, ids, host, user, passwd, db, datadir, maxP)
+        out = getSNP(text, ids, datadir, maxP)
         if len(out)==0:
             error = "SNP_not_found"
     else:
-        out = getGene(text, ids, host, user, passwd, db, datadir, genedir, maxP)
+        out = getGene(text, ids, datadir, genedir, maxP)
         if len(out)==0:
             error = "Gene_not_found"
         elif out=="Gene_id_not_match":
