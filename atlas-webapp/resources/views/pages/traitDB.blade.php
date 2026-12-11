@@ -111,6 +111,6 @@
 @stop
 
 @push('vite')
-	@vite(['resources/js/utils/traitDB.js'])
+	@vite(['resources/js/traitDB.js'])
 
 @endpush
